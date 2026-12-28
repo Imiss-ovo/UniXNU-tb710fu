@@ -16,13 +16,13 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: 1
   HOMEBREW_NO_INSTALL_CLEANUP: 1
   HOMEBREW_NO_ENV_HINTS: 1
-  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 defaults:
   run:
     shell: bash
 jobs:
   kernel:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - name: Check out the private device project
@@ -70,11 +70,17 @@ jobs:
       - name: Install the official host tools
         run: |
           set -euo pipefail
-          brew install llvm lld mtools dtc
-          if ! command -v unifdef >/dev/null; then
-            brew install unifdef
-            echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
-          fi
+          curl -fsSL https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-osx-64 -o /tmp/micromamba
+          chmod +x /tmp/micromamba
+          /tmp/micromamba create -y -p /usr/local/opt/conda-tools -c conda-forge lld dtc unifdef
+          ln -sfn "$(brew --prefix llvm@20)" /usr/local/opt/llvm
+          ln -sfn /usr/local/opt/conda-tools /usr/local/opt/lld
+          echo "/usr/local/opt/llvm/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/opt/conda-tools/bin" >> "$GITHUB_PATH"
+          brew install mtools
+          /usr/local/opt/llvm/bin/llvm-nm --version
+          /usr/local/opt/lld/bin/ld.lld --version
+          /usr/local/opt/conda-tools/bin/dtc --version
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk macosx --show-sdk-version
